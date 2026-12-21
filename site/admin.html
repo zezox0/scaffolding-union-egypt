@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>نقابة سقالات مصر | الإدارة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="pad"><div class="wrap">
+  <div class="hd">
+    <div class="emb" data-logo></div>
+    <div><h1>نقابة سقالات مصر</h1><p>لوحة الإدارة</p></div>
+    <div class="role" id="who" hidden><span id="whoMail"></span><button id="out">تسجيل خروج</button></div>
+  </div>
+  <div class="note" id="note" hidden></div>
+</div></header>
+
+<main class="pad" id="vLogin" hidden><div class="wrap">
+  <h2>دخول الإدارة</h2>
+  <form class="login" id="loginForm" novalidate>
+    <div class="f"><label for="lEmail">الإيميل</label><input id="lEmail" type="email" autocomplete="username" dir="ltr"></div>
+    <div class="f"><label for="lPass">كلمة السر</label><input id="lPass" type="password" autocomplete="current-password" dir="ltr"></div>
+    <div class="err" id="lErr" role="alert"></div>
+    <div><button class="btn" id="lSend" type="submit">دخول</button></div>
+  </form>
+</div></main>
+
+<div id="vApp" hidden>
+<nav class="pad"><div class="wrap" role="tablist">
+  <button data-tab="pending" aria-selected="true">طلبات جديدة<b id="nP">0</b></button>
+  <button data-tab="approved" aria-selected="false">الأعضاء المقبولين<b id="nA">0</b></button>
+  <button data-tab="rejected" aria-selected="false">المرفوضة<b id="nR">0</b></button>
+  <button data-tab="stats" aria-selected="false">إحصائيات</button>
+</div></nav>
+<main class="pad"><div class="wrap">
+  <div class="tools" id="tools">
+    <input id="q" type="search" placeholder="ابحث بالاسم أو الرقم القومي" autocomplete="off">
+    <select id="gov"><option value="">كل المحافظات</option></select>
+    <button class="btn ghost" id="reload">تحديث</button>
+    <button class="btn" id="xls">تصدير Excel</button>
+  </div>
+  <div class="bulk" id="bulk" hidden><button class="btn ghost" id="pickAll">تحديد الكل</button><button class="btn" id="printSel" disabled>طباعة المحدد</button></div>
+  <div class="rows" id="rows"><div class="empty">جارِ التحميل…</div></div>
+</div></main>
+</div>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="qrcode.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const { $, esc, GOVS, ST, digits, norm, day, sb: makeClient, cardHTML, downloadCardPNG, printCard, fillGovs } = U;
+const sb = makeClient();
+const S = { all: [], tab: 'pending', q: '', gov: '', sel: new Set() };
+const note = t => { const n = $('#note'); n.hidden = !t; n.textContent = t || ''; };
+fillGovs($('#gov'));
+const photoUrl = m => sb.storage.from('photos').getPublicUrl(m.photo_path).data.publicUrl;
+
+async function boot() {
+  if (!sb) { note('لازم تحط بيانات Supabase في config.js الأول (شوف دليل التشغيل).'); return; }
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $('#vLogin').hidden = false; $('#vApp').hidden = true; $('#who').hidden = true; return; }
+  const { data: isAdmin } = await sb.rpc('is_admin');
+  $('#who').hidden = false; $('#whoMail').textContent = session.user.email || '';
+  if (!isAdmin) { $('#vLogin').hidden = true; note('الحساب ده مش متسجل كأدمن. ضيفه في جدول admins (شوف دليل التشغيل).'); return; }
+  note(''); $('#vLogin').hidden = true; $('#vApp').hidden = false;
+  await load();
+}
+
+async function load() {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('members').select('*').order('created_at', { ascending: false }).range(from, from + 999);
+    if (error) { note('تعذر تحميل البيانات: ' + error.message); return; }
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  S.all = rows; render();
+}
+
+function render() {
+  const c = { pending: 0, approved: 0, rejected: 0 };
+  S.all.forEach(m => c[m.status]++);
+  $('#nP').textContent = c.pending; $('#nA').textContent = c.approved; $('#nR').textContent = c.rejected;
+  $('#tools').hidden = S.tab === 'stats'; $('#bulk').hidden = S.tab !== 'approved';
+  if (S.tab === 'stats') { $('#rows').innerHTML = statsHTML(c); return; }
+  const q = norm(S.q), qd = digits(S.q);
+  const list = S.all.filter(m => m.status === S.tab && (!S.gov || m.gov === S.gov) && (!q || norm(m.name).includes(q) || (qd && m.nid.includes(qd))));
+  if (S.tab === 'approved') list.sort((a, b) => a.card_no - b.card_no);
+  S.list = list; syncBulk();
+  $('#rows').innerHTML = list.length ? list.map(m => `<div class="row ${S.tab === 'approved' && S.sel.has(m.id) ? 'sel' : ''}"><img src="${esc(photoUrl(m))}" alt="" loading="lazy">
+    <div><div class="nm">${m.status === 'approved' ? `<label><input class="pick" type="checkbox" data-pick="${esc(m.id)}" ${S.sel.has(m.id) ? 'checked' : ''}>${esc(m.name)}</label>` : esc(m.name)} ${m.card_no && m.status === 'approved' ? `<span class="tag a">رقم ${esc(m.card_no)}</span>` : ''}</div>
+    <div class="meta"><span dir="ltr">${esc(m.nid)}</span><span>${esc(m.gov)}</span><span>${esc(m.job)}</span><span dir="ltr">${esc(m.phone)}</span><span>${esc(day(m.created_at))}</span></div></div>
+    <div class="acts"><button class="btn ghost" data-act="view" data-id="${esc(m.id)}">التفاصيل</button>
+    ${m.status === 'pending' ? `<button class="btn ok" data-act="view" data-id="${esc(m.id)}">مراجعة</button>` : ''}
+    ${m.status === 'approved' ? `<button class="btn" data-act="card" data-id="${esc(m.id)}">الكارنيه</button>` : ''}</div></div>`).join('')
+    : `<div class="empty">${S.all.length ? 'مفيش نتايج مطابقة.' : 'لسه مفيش طلبات.'}</div>`;
+}
+
+function statsHTML(c) {
+  const ap = S.all.filter(m => m.status === 'approved');
+  const bars = key => {
+    const n = {}; ap.forEach(m => n[m[key]] = (n[m[key]] || 0) + 1);
+    const e = Object.entries(n).sort((a, b) => b[1] - a[1]), top = e.length ? e[0][1] : 1;
+    return e.length ? e.map(([k, v]) => `<div class="hbar"><span>${esc(k)}</span><i style="width:${v / top * 100}%"></i><b>${v}</b></div>`).join('') : '<div class="empty">لسه مفيش أعضاء مقبولين.</div>';
+  };
+  return `<div class="kpis"><div><b>${c.approved}</b>عضو مقبول</div><div><b>${c.pending}</b>طلب جديد</div><div><b>${c.rejected}</b>مرفوض</div><div><b>${new Set(ap.map(m => m.gov)).size}</b>محافظة من ${GOVS.length}</div></div>
+    <div class="two"><div><h2>الأعضاء حسب المحافظة</h2>${bars('gov')}</div><div><h2>الأعضاء حسب الوظيفة</h2>${bars('job')}</div></div>`;
+}
+function syncBulk() {
+  const ids = new Set(S.all.filter(m => m.status === 'approved').map(m => m.id));
+  S.sel.forEach(id => { if (!ids.has(id)) S.sel.delete(id); });
+  $('#printSel').disabled = !S.sel.size;
+  $('#printSel').textContent = S.sel.size ? `طباعة المحدد (${S.sel.size})` : 'طباعة المحدد';
+  $('#pickAll').textContent = S.list.length && S.list.every(m => S.sel.has(m.id)) ? 'إلغاء التحديد' : 'تحديد الكل';
+}
+$('#rows').addEventListener('change', e => {
+  const id = e.target.dataset.pick; if (!id) return;
+  S.sel[e.target.checked ? 'add' : 'delete'](id); e.target.closest('.row').classList.toggle('sel', e.target.checked); syncBulk();
+});
+$('#pickAll').onclick = () => { const all = S.list.every(m => S.sel.has(m.id)); S.list.forEach(m => S.sel[all ? 'delete' : 'add'](m.id)); render(); };
+$('#printSel').onclick = () => printCard(S.all.filter(m => S.sel.has(m.id)).sort((a, b) => a.card_no - b.card_no).map(m => cardHTML(m, photoUrl(m))).join(''));
+
+function editForm(m) {
+  const f = (id, label, v, extra = '') => `<div class="f"><label for="${id}">${label}</label><input id="${id}" value="${esc(v)}" ${extra}></div>`;
+  $('#dlgBody').innerHTML = `<h2 style="margin:0">تعديل بيانات العضو</h2><form class="reg" id="eForm" novalidate>
+    ${f('eName', 'الاسم', m.name)}${f('eNid', 'الرقم القومي', m.nid, 'dir="ltr" inputmode="numeric" maxlength="14"')}
+    ${f('ePhone', 'الموبايل', m.phone, 'dir="ltr" inputmode="tel" maxlength="11"')}${f('eJob', 'الوظيفة', m.job)}
+    <div class="f"><label for="eGov">المحافظة</label><select id="eGov">${GOVS.map(g => `<option ${g === m.gov ? 'selected' : ''}>${g}</option>`).join('')}</select></div></form>
+    <div class="err" id="dErr" role="alert"></div>
+    <div class="bar"><button class="btn ghost" data-close>إلغاء</button><button class="btn" id="eSave" form="eForm" type="submit">حفظ</button></div>`;
+  $('#eForm').onsubmit = async e => {
+    e.preventDefault();
+    const v = { name: $('#eName').value.trim().replace(/\s+/g, ' '), nid: digits($('#eNid').value), phone: digits($('#ePhone').value), job: $('#eJob').value.trim(), gov: $('#eGov').value };
+    const bad = v.name.split(' ').length < 3 ? 'اكتب الاسم ثلاثي على الأقل' : !/^[23]\d{13}$/.test(v.nid) ? 'الرقم القومي لازم يكون 14 رقم' : !/^01[0125]\d{8}$/.test(v.phone) ? 'رقم الموبايل مش صحيح' : v.job.length < 2 ? 'اكتب الوظيفة' : '';
+    if (bad) { $('#dErr').textContent = bad; return; }
+    $('#eSave').disabled = true;
+    const { data, error } = await sb.from('members').update(v).eq('id', m.id).select('id');
+    if (error || !data.length) { $('#dErr').textContent = error && error.message.includes('members_nid_active') ? 'الرقم القومي ده متسجل لعضو تاني.' : 'تعذر الحفظ.'; $('#eSave').disabled = false; return; }
+    $('#dlg').close(); await load();
+  };
+}
+async function removeMember(m) {
+  const { data, error } = await sb.from('members').delete().eq('id', m.id).select('id');
+  if (error || !data.length) throw new Error('delete');
+  await Promise.all([sb.storage.from('photos').remove([m.photo_path]), sb.storage.from('ids').remove([m.id_card_path])]);
+}
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  S.tab = b.dataset.tab;
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
+  render();
+});
+$('#q').oninput = e => { S.q = e.target.value; render(); };
+$('#gov').onchange = e => { S.gov = e.target.value; render(); };
+$('#reload').onclick = load;
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const m = S.all.find(x => x.id === b.dataset.id); if (!m) return;
+  if (b.dataset.act === 'view') {
+    const { data: signed } = await sb.storage.from('ids').createSignedUrl(m.id_card_path, 600);
+    const idUrl = signed ? signed.signedUrl : '';
+    const [t, c] = ST[m.status];
+    $('#dlgBody').innerHTML = `<h2 style="margin:0">${esc(m.name)} <span class="tag ${c}">${t}</span></h2>
+      <div class="imgs"><a href="${esc(photoUrl(m))}" target="_blank" rel="noopener"><img src="${esc(photoUrl(m))}" alt="الصورة الشخصية"></a>
+      <a href="${esc(idUrl)}" target="_blank" rel="noopener"><img src="${esc(idUrl)}" alt="صورة البطاقة"></a></div>
+      <table><tr><td>الرقم القومي</td><td dir="ltr" style="text-align:right">${esc(m.nid)}</td></tr><tr><td>المحافظة</td><td>${esc(m.gov)}</td></tr>
+      <tr><td>الموبايل</td><td dir="ltr" style="text-align:right">${esc(m.phone)}</td></tr><tr><td>الوظيفة</td><td>${esc(m.job)}</td></tr>
+      <tr><td>تاريخ التقديم</td><td>${esc(day(m.created_at))}</td></tr>${m.reason ? `<tr><td>سبب الرفض</td><td>${esc(m.reason)}</td></tr>` : ''}</table>
+      ${m.status !== 'approved' ? '<input id="why" placeholder="سبب الرفض (اختياري، بيظهر للعضو)">' : ''}
+      <div class="err" id="dErr"></div>
+      <div class="bar"><button class="btn ghost" data-close>إغلاق</button><button class="btn ghost" id="bEdit">تعديل</button><button class="btn no" id="bDel">حذف نهائي</button>
+      ${m.status !== 'rejected' ? `<button class="btn no" data-dec="rejected">${m.status === 'approved' ? 'إلغاء العضوية' : 'رفض'}</button>` : ''}
+      ${m.status !== 'approved' ? '<button class="btn ok" data-dec="approved">قبول وإصدار كارنيه</button>' : ''}</div>`;
+    $('#bEdit').onclick = () => editForm(m);
+    $('#bDel').onclick = async ev => {
+      const x = ev.target;
+      if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = 'متأكد؟ الحذف مش بيرجع'; return; }
+      x.disabled = true;
+      try { await removeMember(m); $('#dlg').close(); await load(); } catch (err) { $('#dErr').textContent = 'تعذر الحذف.'; x.disabled = false; }
+    };
+    $('#dlgBody').querySelectorAll('[data-dec]').forEach(x => x.onclick = async () => {
+      if (x.dataset.dec === 'rejected' && m.status === 'approved' && x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = 'متأكد؟ اضغط تاني للإلغاء'; return; }
+      x.disabled = true;
+      const { error } = await sb.rpc('decide', { p_id: m.id, p_status: x.dataset.dec, p_reason: ($('#why') || {}).value || null });
+      if (error) { $('#dErr').textContent = error.message.includes('members_nid_active') ? 'الرقم القومي ده عليه عضوية أو طلب تاني نشط.' : 'تعذر الحفظ: ' + error.message; x.disabled = false; return; }
+      $('#dlg').close(); await load();
+    });
+    $('#dlg').showModal();
+  }
+  if (b.dataset.act === 'card') {
+    const html = cardHTML(m, photoUrl(m));
+    $('#dlgBody').innerHTML = html + `<div class="err" id="dErr"></div><div class="bar"><button class="btn ghost" data-close>إغلاق</button><button class="btn ghost" id="pr">طباعة</button><button class="btn" id="dl">تحميل صورة PNG</button></div>`;
+    $('#pr').onclick = () => { $('#dlg').close(); printCard(html); };
+    $('#dl').onclick = async ev => { ev.target.disabled = true; try { await downloadCardPNG(m, photoUrl(m)); } catch (x) { $('#dErr').textContent = 'تعذر تجهيز الصورة.'; } ev.target.disabled = false; };
+    $('#dlg').showModal();
+  }
+});
+$('#dlg').addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === $('#dlg')) $('#dlg').close(); });
+
+$('#xls').onclick = async () => {
+  const b = $('#xls'); b.disabled = true; b.textContent = 'جارِ التجهيز…';
+  try {
+    if (!window.XLSX) await new Promise((r, j) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = r; s.onerror = j; document.head.appendChild(s); });
+    const rows = [...S.all].sort((a, b) => (a.card_no || 1e9) - (b.card_no || 1e9)).map(m => ({
+      'رقم العضوية': m.card_no && m.status === 'approved' ? m.card_no : '', 'الاسم': m.name, 'الرقم القومي': m.nid, 'المحافظة': m.gov,
+      'الموبايل': m.phone, 'الوظيفة': m.job, 'الحالة': ST[m.status][0], 'سبب الرفض': m.reason || '',
+      'تاريخ التقديم': day(m.created_at), 'تاريخ القرار': day(m.decided_at) }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [10, 28, 18, 14, 14, 18, 12, 24, 18, 18].map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
+    XLSX.utils.book_append_sheet(wb, ws, 'الأعضاء');
+    XLSX.writeFile(wb, 'أعضاء-نقابة-سقالات-مصر-' + new Date().toLocaleDateString('en-CA') + '.xlsx');
+  } catch (x) { note('تعذر تصدير الملف.'); }
+  b.disabled = false; b.textContent = 'تصدير Excel';
+};
+
+$('#loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('#lSend'); btn.disabled = true; $('#lErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lPass').value });
+  btn.disabled = false;
+  if (error) { $('#lErr').textContent = 'الإيميل أو كلمة السر غلط.'; return; }
+  $('#lPass').value = ''; boot();
+};
+$('#out').onclick = async () => { await sb.auth.signOut(); S.all = []; boot(); };
+
+boot();
+}
+</script>
+</body>
+</html>

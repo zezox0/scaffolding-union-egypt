@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>نقابة سقالات مصر | التحقق من الكارنيه</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="pad"><div class="wrap"><div class="hd">
+  <div class="emb" data-logo></div>
+  <div><h1>نقابة سقالات مصر</h1><p>التحقق من صحة الكارنيه</p></div>
+</div></div></header>
+<main class="pad"><div class="wrap" style="max-width:560px">
+  <div class="verdict wait" id="v" role="status">جارِ التحقق…</div>
+  <div id="info"></div>
+</div></main>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const { $, esc, day, sb: makeClient } = U;
+const sb = makeClient();
+const show = (cls, text) => { const v = $('#v'); v.className = 'verdict ' + cls; v.textContent = text; };
+async function check() {
+  $('#info').innerHTML = '';
+  const id = location.hash.slice(1);
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) { show('bad', 'الكود ده مش كود كارنيه صحيح'); return; }
+  show('wait', 'جارِ التحقق…');
+  const { data, error } = sb ? await sb.rpc('verify_card', { p_id: id }) : { error: true };
+  if (error) { show('wait', 'تعذر التحقق دلوقتي. اتأكد من النت وحاول تاني.'); return; }
+  const m = data[0];
+  if (!m) { show('bad', 'الكارنيه ده مش مسجل في النقابة'); return; }
+  show(m.valid ? 'good' : 'bad', m.valid ? 'كارنيه صحيح وساري' : 'العضوية دي ملغية، الكارنيه مش ساري');
+  const photo = sb.storage.from('photos').getPublicUrl(m.photo_path).data.publicUrl;
+  $('#info').innerHTML = `<div class="panel dlg" style="grid-template-columns:110px minmax(0,1fr)"><img src="${esc(photo)}" alt="صورة العضو" style="width:110px;aspect-ratio:.8;object-fit:cover;border-radius:8px">
+    <table><tr><td>الاسم</td><td><b>${esc(m.name)}</b></td></tr><tr><td>رقم العضوية</td><td>${esc(m.card_no)}</td></tr><tr><td>الوظيفة</td><td>${esc(m.job)}</td></tr><tr><td>المحافظة</td><td>${esc(m.gov)}</td></tr>${m.valid ? `<tr><td>تاريخ القبول</td><td>${esc(day(m.decided_at))}</td></tr>` : ''}</table></div>
+    <p class="lead" style="margin-top:14px">قارن الصورة والاسم بصاحب الكارنيه.</p>`;
+}
+addEventListener('hashchange', check);
+check();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121110);--ink:light-dark(#1b1913,#f3efe6);--mut:light-dark(#6b6556,#b3ab98);--line:light-dark(#e7e1d3,#2e2b25);--soft:light-dark(#faf7f0,#1b1a17);--gold:light-dark(#b08433,#d6ab5c);--gold2:light-dark(#8a6420,#e8c57f);--band:light-dark(#1f1d18,#0a0a09);--ok:light-dark(#1d7a46,#5cc98c);--bad:light-dark(#b3261e,#f08a80)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Cairo,Tahoma,sans-serif;overflow-x:clip}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin-inline:auto}
+header{background:var(--band);color:#f6f0e2;padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:22px;border-bottom:3px solid var(--gold)}
+.hd{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.hd .emb{width:64px;height:64px;flex:none}
+.hd .emb img,.hd .emb svg{width:100%;height:100%;object-fit:contain;border-radius:50%}
+h1{font:700 clamp(26px,4vw,40px)/1.1 "Reem Kufi",Cairo,sans-serif;margin:0}
+.hd p{margin:4px 0 0;color:#d9cfb8;font-size:15px}
+.role{margin-inline-start:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.role span{border:1px solid #6b5a33;color:#e8c57f;border-radius:99px;padding:4px 14px;font-size:14px;white-space:nowrap}
+.role button{background:none;border:0;color:#d9cfb8;font:14px Cairo,sans-serif;cursor:pointer;text-decoration:underline}
+.note{margin:16px 0 0;padding:10px 14px;border-radius:8px;background:var(--soft);color:var(--ink);border:1px solid var(--line);font-size:15px}
+.note.good{border-color:var(--ok)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto}
+nav button{font:600 15px Cairo,sans-serif;background:none;border:0;border-bottom:3px solid transparent;color:var(--mut);padding:14px 12px;cursor:pointer;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--gold)}
+nav b{display:inline-block;min-width:22px;padding:0 6px;margin-inline-start:6px;border-radius:99px;background:var(--soft);border:1px solid var(--line);font-size:13px}
+main{padding-block:24px 64px}
+h2{font:700 24px/1.2 "Reem Kufi",Cairo,sans-serif;margin:0 0 14px}
+.lead{color:var(--mut);margin:-6px 0 18px}
+.tools{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto auto;gap:10px;margin-bottom:16px}
+input,select{font:16px Cairo,sans-serif;color:var(--ink);background:var(--bg);border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:8px;padding:10px 12px;width:100%;min-height:44px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.btn{font:700 15px Cairo,sans-serif;border-radius:8px;padding:10px 18px;min-height:44px;cursor:pointer;border:1px solid var(--gold);background:var(--gold);color:#fff;white-space:nowrap}
+.btn:hover{background:var(--gold2)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--gold)}
+.btn.ok{background:var(--ok);border-color:var(--ok)}
+.btn.no{background:transparent;color:var(--bad);border-color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px}
+.row img{width:56px;height:56px;border-radius:8px;object-fit:cover;background:var(--soft)}
+.row .nm{font-weight:700;font-size:17px}
+.row .meta{color:var(--mut);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.row .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.tag{font-size:13px;padding:1px 10px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.tag.p{color:var(--gold2)}.tag.a{color:var(--ok)}.tag.r{color:var(--bad)}
+.empty{padding:40px 20px;text-align:center;border:1px dashed var(--line);border-radius:12px;color:var(--mut)}
+form.reg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px;max-width:880px}
+form.login{display:grid;gap:14px;max-width:420px}
+.f label{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+.f small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
+.f.full{grid-column:1/-1}
+.drop{display:flex;align-items:center;gap:12px;border:1px dashed color-mix(in srgb,var(--gold) 60%,transparent);border-radius:10px;padding:10px;background:var(--soft);cursor:pointer}
+.drop img{width:64px;height:64px;object-fit:cover;border-radius:8px;background:var(--bg)}
+.drop img:not([src]){visibility:hidden}
+.drop input{display:none}
+.err{color:var(--bad);font-size:14px;min-height:1.2em}
+.card{container-type:inline-size;width:100%;max-width:520px;aspect-ratio:1.586;background:#fff;color:#1b1913;border-radius:16px;position:relative;overflow:hidden;box-shadow:0 1px 0 #e8dcc0,0 10px 30px rgba(60,40,0,.12);border:1.5px solid #c9a14f;font-family:Cairo,sans-serif}
+.card::before{content:"";position:absolute;inset:8px;border:1px solid #d9bd7e;border-radius:10px;pointer-events:none}
+.c-top{display:flex;align-items:center;gap:10px;padding:5% 6% 0}
+.c-top .lg{width:15%;aspect-ratio:1;flex:none}
+.c-top .lg img,.c-top .lg svg{width:100%;height:100%;object-fit:contain;border-radius:50%}
+.c-top b{display:block;font:700 4.6cqw/1.15 "Reem Kufi",Cairo,sans-serif}
+.c-top span{font-size:2.9cqw;color:#8a6420;font-weight:700}
+.c-top .qr{width:17%;margin-inline-start:auto;flex:none}
+.c-top .qr svg{display:block;width:100%;height:auto}
+.c-body{display:grid;grid-template-columns:25% minmax(0,1fr);gap:4%;padding:2.5% 6% 0}
+.c-body img{width:100%;aspect-ratio:.8;object-fit:cover;border-radius:6px;border:2px solid #c9a14f;background:#f4efe3}
+.c-body dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:1cqw 2.4cqw;align-content:center;font-size:3.3cqw}
+.c-body dt{color:#8a6420;font-size:.85em;font-weight:600;line-height:1.5;white-space:nowrap}
+.c-body dd{margin:0;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.c-foot{position:absolute;inset-inline:0;bottom:0;height:12%;background:linear-gradient(90deg,#b08433,#e3c27a,#b08433);display:flex;align-items:center;justify-content:space-between;padding:0 7%;color:#1b1913;font-weight:800;font-size:3.1cqw;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.panel{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--soft)}
+dialog{border:0;border-radius:14px;padding:0;max-width:min(720px,calc(100vw - 24px));width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(10,8,4,.55)}
+.dlg{padding:20px;display:grid;gap:14px}
+.dlg .imgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dlg .imgs a{display:block}
+.dlg .imgs img{width:100%;max-height:300px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.dlg table{width:100%;border-collapse:collapse;font-size:15px}
+.dlg td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.dlg td:first-child{color:var(--mut);width:34%}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#printArea{display:none}
+.pick{width:22px;height:22px;min-height:0;padding:0;accent-color:var(--gold);flex:none}
+.row.sel{border-color:var(--gold);background:var(--soft)}
+.nm label{display:inline-flex;gap:10px;align-items:center;cursor:pointer}
+.bulk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px}
+.kpis div{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--soft);color:var(--mut)}
+.kpis b{display:block;font:700 32px/1.2 "Reem Kufi",Cairo,sans-serif;color:var(--ink)}
+.hbar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:10px;align-items:center;padding:5px 0;font-size:15px}
+.hbar i{display:block;height:14px;border-radius:4px;background:var(--gold);min-width:3px}
+.verdict{border-radius:14px;padding:18px 20px;color:#fff;font:700 24px/1.4 Cairo,sans-serif;margin-bottom:18px}
+.verdict.good{background:#1d7a46}.verdict.bad{background:#b3261e}.verdict.wait{background:#5c574b}
+@media print{body.printing>*:not(#printArea){display:none!important}#printArea{padding:4mm}body.printing #printArea{display:grid;grid-template-columns:repeat(auto-fit,85.6mm);gap:6mm;justify-content:center}#printArea .card{width:85.6mm;max-width:none;box-shadow:none;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media(max-width:700px){.tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form.reg,.two{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:48px minmax(0,1fr)}.row img{width:48px;height:48px}.row .acts{grid-column:1/-1;justify-content:flex-start}.dlg .imgs{grid-template-columns:minmax(0,1fr)}}

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>نقابة سقالات مصر | طلب عضوية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="pad"><div class="wrap">
+  <div class="hd">
+    <div class="emb" data-logo></div>
+    <div><h1>نقابة سقالات مصر</h1><p>بوابة الأعضاء</p></div>
+  </div>
+  <div class="note" id="note" hidden></div>
+</div></header>
+<nav class="pad"><div class="wrap" role="tablist">
+  <button data-tab="reg" aria-selected="true">طلب عضوية جديد</button>
+  <button data-tab="check" aria-selected="false">استعلام عن طلبي والكارنيه</button>
+</div></nav>
+<main class="pad"><div class="wrap">
+  <section id="vReg">
+    <h2>طلب عضوية جديد</h2>
+    <p class="lead">املأ البيانات وارفع الصورتين. بعد ما الإدارة تراجع طلبك، تقدر تستعلم عنه وتحمّل الكارنيه من التبويب التاني.</p>
+    <form class="reg" id="regForm" novalidate>
+      <div class="f full"><label for="fName">الاسم رباعي</label><input id="fName" autocomplete="name"></div>
+      <div class="f"><label for="fNid">الرقم القومي</label><input id="fNid" inputmode="numeric" maxlength="14" dir="ltr" placeholder="14 رقم"><small>14 رقم كما في البطاقة</small></div>
+      <div class="f"><label for="fPhone">رقم الموبايل</label><input id="fPhone" inputmode="tel" maxlength="11" dir="ltr" placeholder="01xxxxxxxxx"><small>هتحتاجه مع الرقم القومي عشان تستعلم عن طلبك</small></div>
+      <div class="f"><label for="fGov">المحافظة</label><select id="fGov"><option value="">اختر المحافظة</option></select></div>
+      <div class="f"><label for="fJob">الوظيفة</label><input id="fJob" list="jobs" placeholder="مثال: فني سقالات"><datalist id="jobs"><option>فني سقالات</option><option>مشرف سقالات</option><option>عامل تركيب سقالات</option><option>مهندس موقع</option><option>مساعد فني</option></datalist></div>
+      <div class="f"><label>الصورة الشخصية</label><label class="drop"><img id="pPhoto" alt=""><span>صورة واضحة للوجه، خلفية فاتحة</span><input id="fPhoto" type="file" accept="image/*"></label></div>
+      <div class="f"><label>صورة البطاقة</label><label class="drop"><img id="pCard" alt=""><span>صورة وجه البطاقة، واضحة ومقروءة</span><input id="fCard" type="file" accept="image/*"></label></div>
+      <div class="f full"><div class="err" id="fErr" role="alert"></div><button class="btn" id="fSend" type="submit">إرسال الطلب</button></div>
+    </form>
+  </section>
+
+  <section id="vCheck" hidden>
+    <h2>استعلام عن طلبي</h2>
+    <p class="lead">اكتب الرقم القومي ورقم الموبايل اللي سجلت بيهم.</p>
+    <div class="two">
+      <form class="login" id="chkForm" novalidate>
+        <div class="f"><label for="cNid">الرقم القومي</label><input id="cNid" inputmode="numeric" maxlength="14" dir="ltr"></div>
+        <div class="f"><label for="cPhone">رقم الموبايل</label><input id="cPhone" inputmode="tel" maxlength="11" dir="ltr"></div>
+        <div class="err" id="cErr" role="alert"></div>
+        <div><button class="btn" id="cSend" type="submit">استعلام</button></div>
+      </form>
+      <div id="result"></div>
+    </div>
+  </section>
+</div></main>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="qrcode.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const { $, esc, ST, digits, day, sb: makeClient, cardHTML, downloadCardPNG, printCard, shrink, fillGovs } = U;
+const sb = makeClient();
+const note = (t, good) => { const n = $('#note'); n.hidden = !t; n.textContent = t || ''; n.classList.toggle('good', !!good); };
+if (!sb) note('الموقع لسه مش متوصل بقاعدة البيانات. على الإدارة تكمل خطوة config.js في دليل التشغيل.');
+fillGovs($('#fGov'));
+
+const tabs = document.querySelectorAll('nav button');
+const setTab = t => {
+  tabs.forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  $('#vReg').hidden = t !== 'reg'; $('#vCheck').hidden = t !== 'check';
+};
+tabs.forEach(b => b.onclick = () => { setTab(b.dataset.tab); history.replaceState(null, '', '#' + b.dataset.tab); });
+if (location.hash === '#check') setTab('check');
+
+const preview = (inp, img) => $(inp).onchange = e => { const f = e.target.files[0]; if (f) $(img).src = URL.createObjectURL(f); };
+preview('#fPhoto', '#pPhoto'); preview('#fCard', '#pCard');
+
+const validNid = n => /^[23]\d{13}$/.test(n);
+const validPhone = p => /^01[0125]\d{8}$/.test(p);
+
+$('#regForm').onsubmit = async e => {
+  e.preventDefault();
+  const err = $('#fErr'), btn = $('#fSend');
+  const r = { name: $('#fName').value.trim().replace(/\s+/g, ' '), nid: digits($('#fNid').value), phone: digits($('#fPhone').value), gov: $('#fGov').value, job: $('#fJob').value.trim() };
+  const ph = $('#fPhoto').files[0], ic = $('#fCard').files[0];
+  const bad = r.name.split(' ').length < 3 ? 'اكتب الاسم ثلاثي على الأقل'
+    : !validNid(r.nid) ? 'الرقم القومي لازم يكون 14 رقم ويبدأ بـ 2 أو 3'
+    : !validPhone(r.phone) ? 'رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015'
+    : !r.gov ? 'اختر المحافظة' : r.job.length < 2 ? 'اكتب الوظيفة'
+    : !ph ? 'ارفع الصورة الشخصية' : !ic ? 'ارفع صورة البطاقة' : '';
+  if (bad) { err.textContent = bad; return; }
+  if (!sb) { err.textContent = 'التسجيل مش متاح دلوقتي.'; return; }
+  err.textContent = ''; btn.disabled = true; btn.textContent = 'جارِ الرفع…';
+  try {
+    // نتأكد من التكرار قبل ما نرفع الصور
+    const dup = await sb.rpc('nid_taken', { p_nid: r.nid });
+    if (dup.data === true) {
+      err.textContent = 'الرقم القومي ده عليه طلب أو عضوية بالفعل. استعلم عنه من تبويب "استعلام عن طلبي".';
+      btn.disabled = false; btn.textContent = 'إرسال الطلب'; return;
+    }
+    const photoName = crypto.randomUUID() + '.jpg', idName = crypto.randomUUID() + '.jpg';
+    const [pb, ib] = await Promise.all([shrink(ph, 800), shrink(ic, 1400)]).catch(() => { throw new Error('image'); });
+    const up1 = await sb.storage.from('photos').upload(photoName, pb, { contentType: 'image/jpeg', upsert: false });
+    if (up1.error) throw up1.error;
+    const up2 = await sb.storage.from('ids').upload(idName, ib, { contentType: 'image/jpeg', upsert: false });
+    if (up2.error) throw up2.error;
+    const { data, error } = await sb.rpc('submit_application', { p_name: r.name, p_nid: r.nid, p_gov: r.gov, p_phone: r.phone, p_job: r.job, p_photo: photoName, p_id_card: idName });
+    if (error) throw error;
+    if (data === 'duplicate') { err.textContent = 'الرقم القومي ده عليه طلب أو عضوية بالفعل. استعلم عنه من تبويب "استعلام عن طلبي".'; }
+    else {
+      $('#regForm').reset(); $('#pPhoto').removeAttribute('src'); $('#pCard').removeAttribute('src');
+      note('طلبك اتبعت بنجاح. استعلم عنه بعدين بالرقم القومي ورقم الموبايل.', true);
+      $('#cNid').value = r.nid; $('#cPhone').value = r.phone;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  } catch (x) {
+    console.error(x);
+    err.textContent = x.message === 'image' ? 'واحدة من الصورتين مش مدعومة. ارفعها JPG أو PNG.' : 'تعذر إرسال الطلب. اتأكد من النت وحاول تاني.';
+  }
+  btn.disabled = false; btn.textContent = 'إرسال الطلب';
+};
+
+$('#chkForm').onsubmit = async e => {
+  e.preventDefault();
+  const err = $('#cErr'), btn = $('#cSend'), out = $('#result');
+  const nid = digits($('#cNid').value), phone = digits($('#cPhone').value);
+  if (!validNid(nid) || !validPhone(phone)) { err.textContent = 'اكتب الرقم القومي (14 رقم) ورقم الموبايل (11 رقم) صح.'; return; }
+  if (!sb) { err.textContent = 'الاستعلام مش متاح دلوقتي.'; return; }
+  err.textContent = ''; btn.disabled = true; out.innerHTML = '';
+  const { data, error } = await sb.rpc('check_status', { p_nid: nid, p_phone: phone });
+  btn.disabled = false;
+  if (error) { err.textContent = 'تعذر الاستعلام، حاول تاني.'; return; }
+  const m = data && data[0];
+  if (!m) { out.innerHTML = '<div class="empty">مفيش طلب بالرقم القومي ورقم الموبايل دول.</div>'; return; }
+  m.nid = nid;
+  const [t, c] = ST[m.status];
+  const photo = sb.storage.from('photos').getPublicUrl(m.photo_path).data.publicUrl;
+  let html = `<div class="panel"><div style="font-weight:700;font-size:18px">${esc(m.name)}</div>
+    <p style="margin:6px 0"><span class="tag ${c}">${t}</span> <span style="color:var(--mut);font-size:14px">اتقدم ${esc(day(m.created_at))}</span></p>`;
+  if (m.status === 'pending') html += '<p style="margin:0">طلبك وصل وبيتراجع من إدارة النقابة.</p></div>';
+  if (m.status === 'rejected') html += `<p style="margin:0">تم رفض الطلب.${m.reason ? ' السبب: ' + esc(m.reason) : ''} تقدر تقدم طلب جديد بعد ما تصلح المطلوب.</p></div>`;
+  if (m.status === 'approved') html += `<p>مبروك، تم قبولك عضو في النقابة.</p><div class="bar" style="justify-content:flex-start"><button class="btn" id="dl">تحميل الكارنيه صورة</button><button class="btn ghost" id="pr">طباعة</button></div></div><div style="margin-top:16px">${cardHTML(m, photo)}</div>`;
+  out.innerHTML = html;
+  if (m.status === 'approved') {
+    $('#dl').onclick = async ev => { ev.target.disabled = true; try { await downloadCardPNG(m, photo); } catch (x) { err.textContent = 'تعذر تجهيز الصورة.'; } ev.target.disabled = false; };
+    $('#pr').onclick = () => printCard(cardHTML(m, photo));
+  }
+};
+}
+</script>
+</body>
+</html>
